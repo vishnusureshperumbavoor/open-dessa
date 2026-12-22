@@ -107,6 +107,12 @@ async def _moshi_session(websocket: WebSocket, url: str):
             await websocket.send_json({"type": "transcript", "sender": "agent", "text": text})
 
     async def downlink(mws):
+        try:
+            await _downlink_loop(mws)
+        except Exception as exc:
+            print(f"open-dessa downlink error: {exc!r}", flush=True)
+
+    async def _downlink_loop(mws):
         async for msg in mws:
             if isinstance(msg, str) or not msg:
                 continue
@@ -141,6 +147,10 @@ async def _moshi_session(websocket: WebSocket, url: str):
                 await _send_state(websocket, "idle")
 
     async with websockets.connect(url, max_size=2**22) as mws:
+        # Moshi sends a b"\x00" handshake only after acquiring its single-session
+        # lock; sending audio before it can be buffered/dropped behind the lock.
+        handshake = await asyncio.wait_for(mws.recv(), timeout=60)
+        print(f"open-dessa moshi handshake: {handshake!r}", flush=True)
         await websocket.send_json({
             "type": "colab_status",
             "payload": engine_status(True, "connected", "Moshi connected (JarvisLabs GPU)", "Moshi on GPU", True),
