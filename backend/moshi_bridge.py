@@ -12,6 +12,8 @@ import asyncio
 import json
 import os
 import time
+import uuid
+import wave
 from urllib.parse import urlparse, urlunparse
 
 import numpy as np
@@ -98,13 +100,49 @@ async def _moshi_session(websocket: WebSocket, url: str):
     resampler = LinearResampler(FRONTEND_RATE, MOSHI_RATE)
 
     text_parts: list[str] = []
-    state = {"speaking": False, "listening": False, "muted": False, "last_audio_at": 0.0, "last_text_at": 0.0}
+    mic_buf = bytearray()
+    ai_buf = bytearray()
+    state = {"speaking": False, "listening": False, "muted": False, "last_audio_at": 0.0, "last_text_at": 0.0,
+             "recording": False, "rec_id": None}
 
     async def flush_text():
         text = "".join(text_parts).strip()
         text_parts.clear()
         if text:
             await websocket.send_json({"type": "transcript", "sender": "agent", "text": text})
+
+    async def start_recording():
+        state["recording"] = True
+        state["rec_id"] = uuid.uuid4().hex[:12]
+        mic_buf.clear()
+        ai_buf.clear()
+        await websocket.send_json({"type": "recording_started", "id": state["rec_id"]})
+
+    async def stop_recording():
+        if not state["recording"]:
+            return
+        state["recording"] = False
+        mic = np.frombuffer(bytes(mic_buf), dtype=np.int16)
+        ai = np.frombuffer(bytes(ai_buf), dtype=np.int16)
+        n = min(len(mic), len(ai))
+        mixed = (
+            np.clip(mic[:n].astype(np.int32) + ai[:n].astype(np.int32), -32768, 32767).astype(np.int16)
+            if n
+            else np.empty(0, dtype=np.int16)
+        )
+        rec_dir = os.path.join(os.path.dirname(__file__), "recordings")
+        os.makedirs(rec_dir, exist_ok=True)
+        with wave.open(os.path.join(rec_dir, f"{state['rec_id']}.wav"), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(MOSHI_RATE)
+            wf.writeframes(mixed.tobytes())
+        await websocket.send_json({
+            "type": "recording_ready",
+            "id": state["rec_id"],
+            "url": f"/api/recordings/{state['rec_id']}.wav",
+            "durationSec": round(n / MOSHI_RATE, 2),
+        })
 
     async def downlink(mws):
         try:
@@ -130,6 +168,8 @@ async def _moshi_session(websocket: WebSocket, url: str):
                         state["listening"] = False
                         await _send_state(websocket, "speaking")
                     state["last_audio_at"] = time.monotonic()
+                if state["recording"]:
+                    ai_buf.extend(pcm16.tobytes())
                 await websocket.send_json({"type": "audio_chunk", "chunk": encode_pcm_base64(pcm16)})
             elif kind == 2:  # text token
                 token = msg[1:].decode("utf-8", errors="ignore")
@@ -187,6 +227,10 @@ async def _moshi_session(websocket: WebSocket, url: str):
                             state["muted"] = False
                     pcm24 = resampler.process(pcm16.astype(np.float32) / 32768.0)
                     if len(pcm24):
+                        if state["recording"]:
+                            mic_buf.extend(
+                                np.clip(pcm24 * 32767.0, -32768, 32767).astype(np.int16).tobytes()
+                            )
                         opus = opus_writer.append_pcm(pcm24)
                         if opus:
                             await mws.send(b"\x01" + opus)
@@ -197,6 +241,11 @@ async def _moshi_session(websocket: WebSocket, url: str):
                     silence_chunks = 0
                     state["speaking"] = False
                     await _send_state(websocket, "listening")
+                elif msg_type == "record_toggle":
+                    if data.get("recording"):
+                        await start_recording()
+                    else:
+                        await stop_recording()
                 elif msg_type == "text_input":
                     await websocket.send_json({
                         "type": "transcript",
@@ -208,6 +257,10 @@ async def _moshi_session(websocket: WebSocket, url: str):
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            try:
+                await stop_recording()
+            except Exception:
+                pass
             try:
                 await flush_text()
             except Exception:

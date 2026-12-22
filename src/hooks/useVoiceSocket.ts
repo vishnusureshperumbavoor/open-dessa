@@ -15,6 +15,8 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
     modelReady: false,
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isDemoRecording, setIsDemoRecording] = useState(false);
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<number | null>(null);
 
@@ -60,6 +62,12 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
         } else if (data.type === 'interrupt') {
           if (onInterrupted) onInterrupted();
           setAgentState('listening');
+        } else if (data.type === 'recording_started') {
+          setIsDemoRecording(true);
+          setRecordingUrl(null);
+        } else if (data.type === 'recording_ready') {
+          setIsDemoRecording(false);
+          setRecordingUrl(data.url);
         }
       } catch (err) {
         console.error('Error parsing WebSocket message:', err);
@@ -123,6 +131,14 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
     setAgentState('listening');
   }, [onInterrupted]);
 
+  const toggleDemoRecording = useCallback(() => {
+    const next = !isDemoRecording;
+    setIsDemoRecording(next);
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'record_toggle', recording: next }));
+    }
+  }, [isDemoRecording]);
+
   const updateSettings = useCallback((settings: VoiceSettings) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(
@@ -149,6 +165,9 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
     colabStatus,
     setColabStatus,
     messages,
+    isDemoRecording,
+    recordingUrl,
+    toggleDemoRecording,
     sendAudioChunk,
     sendTextPrompt,
     sendInterrupt,

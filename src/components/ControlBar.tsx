@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, MicOff, Square, Settings2, Keyboard, Send } from 'lucide-react';
+import { Mic, MicOff, Square, Settings2, Keyboard, Send, Circle, Download } from 'lucide-react';
 import { AgentState } from '../types/voice';
 
 interface ControlBarProps {
@@ -9,6 +9,9 @@ interface ControlBarProps {
   onInterrupt: () => void;
   onOpenSettings: () => void;
   onSendText: (text: string) => void;
+  isDemoRecording: boolean;
+  recordingUrl: string | null;
+  onToggleDemoRecord: () => void;
 }
 
 export const ControlBar: React.FC<ControlBarProps> = ({
@@ -18,6 +21,9 @@ export const ControlBar: React.FC<ControlBarProps> = ({
   onInterrupt,
   onOpenSettings,
   onSendText,
+  isDemoRecording,
+  recordingUrl,
+  onToggleDemoRecord,
 }) => {
   const [showTextPrompt, setShowTextPrompt] = useState(false);
   const [textInput, setTextInput] = useState('');
@@ -90,6 +96,30 @@ export const ControlBar: React.FC<ControlBarProps> = ({
         >
           <Square className="w-5 h-5 fill-current" />
         </button>
+
+        {/* Demo Recording (mixed mic + AI WAV, recorded server-side) */}
+        <button
+          onClick={onToggleDemoRecord}
+          title={isDemoRecording ? 'Stop recording' : 'Record demo (mic + AI voice)'}
+          className={`p-3 rounded-full transition-all ${
+            isDemoRecording
+              ? 'text-rose-400 bg-rose-500/15 hover:bg-rose-500/25'
+              : 'text-slate-300 hover:text-rose-400 hover:bg-white/10'
+          }`}
+        >
+          <Circle className={`w-5 h-5 ${isDemoRecording ? 'fill-current animate-pulse' : ''}`} />
+        </button>
+
+        {recordingUrl && (
+          <a
+            href={recordingUrl}
+            download="open-dessa-demo.wav"
+            title="Download demo recording"
+            className="p-3 rounded-full text-vibe-green hover:bg-vibe-green/10 transition-all"
+          >
+            <Download className="w-5 h-5" />
+          </a>
+        )}
 
         <div className="h-6 w-px bg-white/10" />
 

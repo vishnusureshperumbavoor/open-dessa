@@ -39,6 +39,9 @@ export const App: React.FC = () => {
     setAgentState,
     colabStatus,
     messages,
+    isDemoRecording,
+    recordingUrl,
+    toggleDemoRecording,
     sendAudioChunk,
     sendTextPrompt,
     sendInterrupt,
@@ -175,6 +178,9 @@ export const App: React.FC = () => {
           onInterrupt={handleInterrupt}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onSendText={sendTextPrompt}
+          isDemoRecording={isDemoRecording}
+          recordingUrl={recordingUrl}
+          onToggleDemoRecord={toggleDemoRecording}
         />
       </main>
 

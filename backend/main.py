@@ -6,9 +6,10 @@ Full-duplex Speech-to-Speech WebSocket Server + Google Colab MCP Bridge
 import asyncio
 import json
 import os
+import re
 import sys
 from typing import List
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -91,6 +92,16 @@ async def update_settings(settings: VoiceSettingsModel):
 @app.get("/api/engine/status")
 async def get_engine_status():
     return {"mode": get_mode(), "moshi_configured": bool(moshi_url())}
+
+
+@app.get("/api/recordings/{recording_id}.wav")
+async def get_recording(recording_id: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", recording_id):
+        raise HTTPException(status_code=404, detail="recording not found")
+    path = os.path.join(os.path.dirname(__file__), "recordings", f"{recording_id}.wav")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="recording not found")
+    return FileResponse(path, media_type="audio/wav", filename="open-dessa-demo.wav")
 
 
 @app.websocket("/ws/voice")
