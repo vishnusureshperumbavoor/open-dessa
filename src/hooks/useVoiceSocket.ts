@@ -68,6 +68,12 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
         } else if (data.type === 'recording_ready') {
           setIsDemoRecording(false);
           setRecordingUrl(data.url);
+          const a = document.createElement('a');
+          a.href = data.url;
+          a.download = 'open-dessa-demo.wav';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
         }
       } catch (err) {
         console.error('Error parsing WebSocket message:', err);

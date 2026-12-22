@@ -101,7 +101,14 @@ export const App: React.FC = () => {
       };
       rec.onstop = () => {
         const blob = new Blob(videoChunksRef.current, { type: mime || 'video/webm' });
-        setVideoUrl(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        setVideoUrl(url);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'open-dessa-demo.webm';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
         setIsVideoRecording(false);
         displayStreamRef.current?.getTracks().forEach((t) => t.stop());
         displayStreamRef.current = null;
