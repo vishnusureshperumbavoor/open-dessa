@@ -3,10 +3,9 @@ import { AgentState, ColabStatus, ChatMessage, VoiceSettings } from '../types/vo
 
 interface VoiceSocketOptions {
   onAudioChunkReceived?: (chunkB64: string) => void;
-  onInterrupted?: () => void;
 }
 
-export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSocketOptions = {}) {
+export function useVoiceSocket({ onAudioChunkReceived }: VoiceSocketOptions = {}) {
   const [agentState, setAgentState] = useState<AgentState>('disconnected');
   const [colabStatus, setColabStatus] = useState<ColabStatus>({
     connected: false,
@@ -59,9 +58,6 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
               emotion: data.emotion,
             },
           ]);
-        } else if (data.type === 'interrupt') {
-          if (onInterrupted) onInterrupted();
-          setAgentState('listening');
         } else if (data.type === 'recording_started') {
           setIsDemoRecording(true);
           setRecordingUrl(null);
@@ -95,7 +91,7 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
         }, 3000);
       }
     };
-  }, [onAudioChunkReceived, onInterrupted]);
+  }, [onAudioChunkReceived]);
 
   const sendAudioChunk = useCallback((base64PCM: string) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -107,35 +103,6 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
       );
     }
   }, []);
-
-  const sendTextPrompt = useCallback((text: string) => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now().toString(),
-          sender: 'user',
-          text,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'text_input',
-          text,
-        })
-      );
-      setAgentState('thinking');
-    }
-  }, []);
-
-  const sendInterrupt = useCallback(() => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: 'interrupt' }));
-    }
-    if (onInterrupted) onInterrupted();
-    setAgentState('listening');
-  }, [onInterrupted]);
 
   const toggleDemoRecording = useCallback(() => {
     const next = !isDemoRecording;
@@ -175,8 +142,6 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
     recordingUrl,
     toggleDemoRecording,
     sendAudioChunk,
-    sendTextPrompt,
-    sendInterrupt,
     updateSettings,
     reconnect: connect,
   };

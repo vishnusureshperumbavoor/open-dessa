@@ -23,10 +23,14 @@ transcript + agent_state ◀───────   ◂ text tokens → transcri
 
 - True full-duplex session: mic audio streams in while model audio streams
   out; uplink and downlink run as concurrent tasks, so barge-in works by
-  Moshi hearing you talk over it (the frontend also flushes local playback
-  on interrupt).
+  Moshi hearing you talk over it.
 - The stock Moshi server serializes sessions with a lock — one conversation
-  at a time. Fine for demos; production needs a session-per-request server.
+  at a time. The bridge enforces this locally too: a second tab/session is
+  rejected immediately with an "already active" message instead of queueing.
+  Fine for demos; production needs a session-per-request server.
+- UI state is backend-driven and debounced: `listening` while your mic
+  stream is live, `speaking` only on audible reply audio, `idle` only when
+  the mic stream stops — no per-chunk label flicker.
 
 ## Engine modes
 
@@ -38,6 +42,10 @@ transcript + agent_state ◀───────   ◂ text tokens → transcri
 
 ## Quick start (mock, no GPU)
 
+Prerequisites: Python 3.12 (backend venv in `.venv` with
+`backend/requirements.txt` installed) and Node.js (`npm install` in the
+repo root on first run).
+
 ```bash
 ./all_start            # backend :8000 + frontend :5173
 # open http://localhost:5173 and allow microphone access
@@ -45,21 +53,37 @@ transcript + agent_state ◀───────   ◂ text tokens → transcri
 
 ## Real Moshi on JarvisLabs GPU
 
+Moshi needs a **24GB VRAM** GPU (L4/A30 class is enough; larger cards are
+only needed for training). The default voice is **Moshika (female)** —
+`kyutai/moshika-pytorch-bf16`; set `MOSHI_HF_REPO=kyutai/moshiko-pytorch-bf16`
+for the male voice.
+
+Preferred (no SSH needed — works even where outbound port 22 is blocked):
+
 ```bash
-# 1. create a GPU container (A100/L4 class, ~40GB+ VRAM is plenty for 7B bf16)
-jl create --gpu A100 --region IN2 --name open-dessa --yes --json
+# 1. create a GPU container and register the startup script
+jl create --gpu L4 --region IN2 --name open-dessa --yes --json
+jl scripts add gpu/startup_moshi.sh --name open-dessa-moshi --json   # note the script_id
 
-# 2. run the Moshi server on it (installs moshi, downloads weights on first load)
-jl run gpu/run_moshi.sh --on <machine_id> --json --yes
+# 2. pause + resume with the script attached (it runs at every start;
+#    venv + weights persist under /home, so warm resumes take ~2 min,
+#    first boot downloads ~15GB of weights and takes ~10 min)
+jl pause <machine_id> --yes
+jl resume <machine_id> --script-id <script_id> --yes --json
 
-# 3. get the HTTPS endpoint for port 6006 from `jl get <id> --json` (endpoints[0]),
-#    then point the local backend at it:
+# 3. point the local backend at the port-6006 HTTPS endpoint
 export OPEN_DESSA_MOSHI_URL="wss://<endpoint-host>/api/chat"
 ./backend_start
 ```
 
-Any machine with a CUDA GPU works the same way:
-`pip install moshi && moshi-server-py --host 0.0.0.0 --port 6006 --static none`.
+The endpoint returns HTTP 502 until Moshi finishes loading — probe the
+WebSocket handshake instead of assuming failure. Pause the instance when
+done (`jl pause <id>`); resume returns a new machine_id but keeps the
+same endpoint URL.
+
+Alternative with SSH access: `jl run gpu/run_moshi.sh --on <machine_id> --json --yes`
+runs the same server directly. Any CUDA machine works too:
+`pip install moshi && moshi-server-py --host 0.0.0.0 --port 6006 --static none --hf-repo kyutai/moshika-pytorch-bf16`.
 
 ## Environment
 
@@ -82,5 +106,5 @@ Any machine with a CUDA GPU works the same way:
 
 - Moshi code: MIT; Moshi weights: CC BY 4.0 — Kyutai Labs. This repo relies on
   `pip install moshi` at deploy time and downloads weights from
-  `kyutai/moshiko-pytorch-bf16` on first run.
+  `kyutai/moshika-pytorch-bf16` on first run.
 - Dessa is a trademark/product of Block, Inc.; referenced for comparison only.

@@ -29,15 +29,11 @@ export const App: React.FC = () => {
     sampleRate: 24000,
   });
 
-  const { isPlaying, playerLevel, queueAudioChunk, stopAll, getOutputStream } = useAudioPlayer();
+  const { isPlaying, playerLevel, queueAudioChunk, getOutputStream } = useAudioPlayer();
 
   const handleAudioChunkReceived = useCallback((chunkB64: string) => {
     queueAudioChunk(chunkB64);
   }, [queueAudioChunk]);
-
-  const handleInterrupted = useCallback(() => {
-    stopAll();
-  }, [stopAll]);
 
   const {
     agentState,
@@ -48,12 +44,9 @@ export const App: React.FC = () => {
     recordingUrl,
     toggleDemoRecording,
     sendAudioChunk,
-    sendTextPrompt,
-    sendInterrupt,
     updateSettings,
   } = useVoiceSocket({
     onAudioChunkReceived: handleAudioChunkReceived,
-    onInterrupted: handleInterrupted,
   });
 
   const { isRecording, startRecording, stopRecording, getMicStream } = useAudioRecorder({
@@ -127,11 +120,6 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleInterrupt = () => {
-    stopAll();
-    sendInterrupt();
-  };
-
   const handleSaveSettings = (newSettings: VoiceSettings) => {
     setSettings(newSettings);
     updateSettings(newSettings);
@@ -174,6 +162,7 @@ export const App: React.FC = () => {
         <div className="flex items-center gap-1.5 p-1 bg-vibe-card/80 backdrop-blur-md rounded-2xl border border-white/10 mt-2">
           <button
             onClick={() => setActiveTab('orb')}
+            title="Voice orb view"
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               activeTab === 'orb'
                 ? 'bg-vibe-green text-black shadow-md'
@@ -185,6 +174,7 @@ export const App: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('feed')}
+            title="Dialogue stream view"
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
               activeTab === 'feed'
                 ? 'bg-vibe-green text-black shadow-md'
@@ -231,12 +221,9 @@ export const App: React.FC = () => {
 
         {/* Floating Bottom Control Bar */}
         <ControlBar
-          agentState={agentState}
           isRecording={isRecording}
           onToggleMic={handleToggleMic}
-          onInterrupt={handleInterrupt}
           onOpenSettings={() => setIsSettingsOpen(true)}
-          onSendText={sendTextPrompt}
           isDemoRecording={isDemoRecording}
           recordingUrl={recordingUrl}
           onToggleDemoRecord={toggleDemoRecording}

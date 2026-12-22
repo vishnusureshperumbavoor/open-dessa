@@ -5,4 +5,6 @@ set -euo pipefail
 
 pip install moshi
 
-exec moshi-server-py --host 0.0.0.0 --port "${PORT:-6006}" --static none
+# Voice checkpoint: moshika = female voice, moshiko = male voice (both Kyutai).
+exec moshi-server-py --host 0.0.0.0 --port "${PORT:-6006}" --static none \
+  --hf-repo "${MOSHI_HF_REPO:-kyutai/moshika-pytorch-bf16}"

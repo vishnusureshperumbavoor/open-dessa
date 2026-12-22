@@ -19,6 +19,8 @@ if [ ! -x "$VENV/bin/moshi-server-py" ]; then
 fi
 
 echo "launching moshi-server-py..." >>"$LOG"
+# Voice checkpoint: moshika = female voice, moshiko = male voice (both Kyutai).
+MOSHI_HF_REPO="${MOSHI_HF_REPO:-kyutai/moshika-pytorch-bf16}"
 setsid nohup "$VENV/bin/moshi-server-py" --host 0.0.0.0 --port 6006 --static none \
-  >>/home/logs/moshi.log 2>&1 </dev/null &
+  --hf-repo "$MOSHI_HF_REPO" >>/home/logs/moshi.log 2>&1 </dev/null &
 echo "launched $(date -Is)" >>"$LOG"

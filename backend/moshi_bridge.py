@@ -252,12 +252,6 @@ async def _moshi_session(websocket: WebSocket, url: str):
                         await start_recording()
                     else:
                         await stop_recording()
-                elif msg_type == "text_input":
-                    await websocket.send_json({
-                        "type": "transcript",
-                        "sender": "system",
-                        "text": "Moshi mode is voice-only — use your microphone.",
-                    })
                 # update_settings: Moshi voice is fixed by the checkpoint; ignored.
         finally:
             for task in tasks:
@@ -313,12 +307,6 @@ async def _mock_session(websocket: WebSocket):
                         await websocket.send_json({"type": "audio_chunk", "chunk": chunk})
                         await asyncio.sleep(0.045)
                     await _send_state(websocket, "idle")
-            elif msg_type == "text_input":
-                await websocket.send_json({
-                    "type": "transcript",
-                    "sender": "agent",
-                    "text": "Mock mode is voice-only — speak into the microphone.",
-                })
     except WebSocketDisconnect:
         raise
 

@@ -10,7 +10,10 @@ export const ColabStatusBadge: React.FC<ColabStatusBadgeProps> = ({ status }) =>
   const isCpu = status.gpu?.toLowerCase().includes('cpu');
 
   return (
-    <div className="flex items-center gap-3 bg-vibe-card/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-vibe-border shadow-lg">
+    <div
+      title={status.message}
+      className="flex items-center gap-3 bg-vibe-card/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-vibe-border shadow-lg"
+    >
       <div className="flex items-center gap-2">
         {status.connected ? (
           <span className="relative flex h-2.5 w-2.5">

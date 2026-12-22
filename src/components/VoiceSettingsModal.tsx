@@ -33,6 +33,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
       <div className="bg-vibe-card border border-vibe-border rounded-3xl w-full max-w-md p-6 shadow-2xl relative">
         <button
           onClick={onClose}
+          title="Close settings"
           className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors"
         >
           <X className="w-5 h-5" />
@@ -55,6 +56,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
             {emotions.map((emo) => (
               <button
                 key={emo}
+                title={`Set vocal emotion: ${emo}`}
                 onClick={() => setLocalSettings({ ...localSettings, emotion: emo })}
                 className={`py-2 px-3 rounded-xl text-xs font-semibold capitalize border transition-all ${
                   localSettings.emotion === emo
@@ -79,6 +81,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
           </div>
           <input
             type="range"
+            title="Speaking speed (0.8x–1.4x)"
             min="0.8"
             max="1.4"
             step="0.05"
@@ -101,6 +104,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
           </div>
           <input
             type="range"
+            title="Pitch modulation (-5 to +5)"
             min="-5"
             max="5"
             step="1"
@@ -115,11 +119,13 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
         <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
           <button
             onClick={onClose}
+            title="Close without saving"
             className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-white"
           >
             Cancel
           </button>
           <button
+            title="Save voice settings"
             onClick={() => {
               onSave(localSettings);
               onClose();

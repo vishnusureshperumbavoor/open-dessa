@@ -120,6 +120,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({ state, userLevel, aiLevel, o
   return (
     <div
       onClick={onClick}
+      title={state === 'speaking' ? 'AI is speaking — tap to interrupt' : 'Tap to start/stop microphone'}
       className="relative flex items-center justify-center cursor-pointer select-none group transition-transform active:scale-95"
     >
       <canvas
