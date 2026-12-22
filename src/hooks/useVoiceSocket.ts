@@ -46,7 +46,6 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
           if (onAudioChunkReceived) {
             onAudioChunkReceived(data.chunk);
           }
-          setAgentState('speaking');
         } else if (data.type === 'transcript') {
           setMessages((prev) => [
             ...prev,

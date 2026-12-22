@@ -51,7 +51,6 @@ export const App: React.FC = () => {
   const { isRecording, startRecording, stopRecording } = useAudioRecorder({
     onAudioChunk: (b64) => {
       sendAudioChunk(b64);
-      setAgentState('listening');
     },
     onAudioLevel: setMicLevel,
   });

@@ -121,12 +121,15 @@ async def _moshi_session(websocket: WebSocket, url: str):
                 pcm = opus_reader.append_bytes(msg[1:])
                 if len(pcm) == 0 or state["muted"]:
                     continue
-                if not state["speaking"]:
-                    state["speaking"] = True
-                    state["listening"] = False
-                    await _send_state(websocket, "speaking")
-                state["last_audio_at"] = time.monotonic()
                 pcm16 = np.clip(pcm * 32767.0, -32768, 32767).astype(np.int16)
+                # Moshi emits silent padding frames continuously; only audible
+                # audio counts as "speaking" (else the UI blinks state rapidly).
+                if calculate_rms_level(pcm16) > 0.03:
+                    if not state["speaking"]:
+                        state["speaking"] = True
+                        state["listening"] = False
+                        await _send_state(websocket, "speaking")
+                    state["last_audio_at"] = time.monotonic()
                 await websocket.send_json({"type": "audio_chunk", "chunk": encode_pcm_base64(pcm16)})
             elif kind == 2:  # text token
                 token = msg[1:].decode("utf-8", errors="ignore")
@@ -142,8 +145,9 @@ async def _moshi_session(websocket: WebSocket, url: str):
             now = time.monotonic()
             if text_parts and now - state["last_text_at"] >= 1.2:
                 await flush_text()
-            if state["speaking"] and now - state["last_audio_at"] >= 1.5:
+            if state["speaking"] and now - state["last_audio_at"] >= 2.0:
                 state["speaking"] = False
+                state["listening"] = False
                 await _send_state(websocket, "idle")
 
     # ping_interval=None: JL's proxy does not answer WS pings, so the client's
