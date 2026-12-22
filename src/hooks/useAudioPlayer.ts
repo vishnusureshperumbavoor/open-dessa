@@ -6,6 +6,7 @@ export function useAudioPlayer() {
   const compressorRef = useRef<DynamicsCompressorNode | null>(null);
   const nextPlayTimeRef = useRef<number>(0);
   const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const recordDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const [playerLevel, setPlayerLevel] = useState(0);
 
   const initContext = useCallback(() => {
@@ -28,6 +29,11 @@ export function useAudioPlayer() {
 
       comp.connect(masterGain);
       masterGain.connect(ctx.destination);
+      try {
+        const dest = ctx.createMediaStreamDestination();
+        masterGain.connect(dest);
+        recordDestRef.current = dest;
+      } catch {}
       compressorRef.current = comp;
     }
     if (audioContextRef.current.state === 'suspended') {
@@ -118,10 +124,16 @@ export function useAudioPlayer() {
     setPlayerLevel(0);
   }, []);
 
+  const getOutputStream = useCallback(() => {
+    initContext();
+    return recordDestRef.current?.stream ?? null;
+  }, [initContext]);
+
   return {
     isPlaying,
     playerLevel,
     queueAudioChunk,
     stopAll,
+    getOutputStream,
   };
 }

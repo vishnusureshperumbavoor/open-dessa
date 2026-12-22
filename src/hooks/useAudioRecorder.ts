@@ -113,9 +113,12 @@ export function useAudioRecorder({ onAudioChunk, onAudioLevel }: AudioRecorderOp
     setIsRecording(false);
   }, [onAudioLevel]);
 
+  const getMicStream = useCallback(() => mediaStreamRef.current, []);
+
   return {
     isRecording,
     startRecording,
     stopRecording,
+    getMicStream,
   };
 }

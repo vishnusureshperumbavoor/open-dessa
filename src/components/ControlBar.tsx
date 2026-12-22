@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, MicOff, Square, Settings2, Keyboard, Send, Circle, Download } from 'lucide-react';
+import { Mic, MicOff, Square, Settings2, Keyboard, Send, Circle, Download, Video, VideoOff, FileVideo } from 'lucide-react';
 import { AgentState } from '../types/voice';
 
 interface ControlBarProps {
@@ -12,6 +12,9 @@ interface ControlBarProps {
   isDemoRecording: boolean;
   recordingUrl: string | null;
   onToggleDemoRecord: () => void;
+  isVideoRecording: boolean;
+  videoUrl: string | null;
+  onToggleVideoRecord: () => void;
 }
 
 export const ControlBar: React.FC<ControlBarProps> = ({
@@ -24,6 +27,9 @@ export const ControlBar: React.FC<ControlBarProps> = ({
   isDemoRecording,
   recordingUrl,
   onToggleDemoRecord,
+  isVideoRecording,
+  videoUrl,
+  onToggleVideoRecord,
 }) => {
   const [showTextPrompt, setShowTextPrompt] = useState(false);
   const [textInput, setTextInput] = useState('');
@@ -96,6 +102,30 @@ export const ControlBar: React.FC<ControlBarProps> = ({
         >
           <Square className="w-5 h-5 fill-current" />
         </button>
+
+        {/* Screen Video Recording (display + mic + AI voice) */}
+        <button
+          onClick={onToggleVideoRecord}
+          title={isVideoRecording ? 'Stop video recording' : 'Record screen video (with mic + AI voice)'}
+          className={`p-3 rounded-full transition-all ${
+            isVideoRecording
+              ? 'text-rose-400 bg-rose-500/15 hover:bg-rose-500/25'
+              : 'text-slate-300 hover:text-rose-400 hover:bg-white/10'
+          }`}
+        >
+          {isVideoRecording ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+        </button>
+
+        {videoUrl && (
+          <a
+            href={videoUrl}
+            download="open-dessa-demo.webm"
+            title="Download video recording"
+            className="p-3 rounded-full text-vibe-green hover:bg-vibe-green/10 transition-all"
+          >
+            <FileVideo className="w-5 h-5" />
+          </a>
+        )}
 
         {/* Demo Recording (mixed mic + AI WAV, recorded server-side) */}
         <button

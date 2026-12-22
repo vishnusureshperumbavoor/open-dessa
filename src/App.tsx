@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { VoiceOrb } from './components/VoiceOrb';
 import { ColabStatusBadge } from './components/ColabStatusBadge';
 import { AudioVisualizer } from './components/AudioVisualizer';
@@ -15,6 +15,11 @@ export const App: React.FC = () => {
   const [micLevel, setMicLevel] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'orb' | 'feed'>('orb');
+  const [isVideoRecording, setIsVideoRecording] = useState(false);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const videoRecorderRef = useRef<MediaRecorder | null>(null);
+  const videoChunksRef = useRef<Blob[]>([]);
+  const displayStreamRef = useRef<MediaStream | null>(null);
 
   const [settings, setSettings] = useState<VoiceSettings>({
     emotion: 'natural',
@@ -24,7 +29,7 @@ export const App: React.FC = () => {
     sampleRate: 24000,
   });
 
-  const { isPlaying, playerLevel, queueAudioChunk, stopAll } = useAudioPlayer();
+  const { isPlaying, playerLevel, queueAudioChunk, stopAll, getOutputStream } = useAudioPlayer();
 
   const handleAudioChunkReceived = useCallback((chunkB64: string) => {
     queueAudioChunk(chunkB64);
@@ -51,7 +56,7 @@ export const App: React.FC = () => {
     onInterrupted: handleInterrupted,
   });
 
-  const { isRecording, startRecording, stopRecording } = useAudioRecorder({
+  const { isRecording, startRecording, stopRecording, getMicStream } = useAudioRecorder({
     onAudioChunk: (b64) => {
       sendAudioChunk(b64);
     },
@@ -65,6 +70,53 @@ export const App: React.FC = () => {
     } else {
       startRecording();
       setAgentState('listening');
+    }
+  };
+
+  const handleToggleVideoRecord = async () => {
+    if (isVideoRecording) {
+      videoRecorderRef.current?.stop();
+      return;
+    }
+    try {
+      if (!isRecording) await startRecording();
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      displayStreamRef.current = display;
+      const tracks: MediaStreamTrack[] = [...display.getVideoTracks()];
+      const micStream = getMicStream();
+      if (micStream) tracks.push(...micStream.getAudioTracks());
+      const aiStream = getOutputStream();
+      if (aiStream) tracks.push(...aiStream.getAudioTracks());
+      const combined = new MediaStream(tracks);
+      const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) =>
+        MediaRecorder.isTypeSupported(m)
+      );
+      const rec = new MediaRecorder(
+        combined,
+        mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : undefined
+      );
+      videoChunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size) videoChunksRef.current.push(e.data);
+      };
+      rec.onstop = () => {
+        const blob = new Blob(videoChunksRef.current, { type: mime || 'video/webm' });
+        setVideoUrl(URL.createObjectURL(blob));
+        setIsVideoRecording(false);
+        displayStreamRef.current?.getTracks().forEach((t) => t.stop());
+        displayStreamRef.current = null;
+        videoRecorderRef.current = null;
+      };
+      display.getVideoTracks()[0]?.addEventListener('ended', () => {
+        if (rec.state !== 'inactive') rec.stop();
+      });
+      rec.start(1000);
+      videoRecorderRef.current = rec;
+      setVideoUrl(null);
+      setIsVideoRecording(true);
+    } catch (err) {
+      console.error('Failed to start video recording:', err);
+      setIsVideoRecording(false);
     }
   };
 
@@ -181,6 +233,9 @@ export const App: React.FC = () => {
           isDemoRecording={isDemoRecording}
           recordingUrl={recordingUrl}
           onToggleDemoRecord={toggleDemoRecording}
+          isVideoRecording={isVideoRecording}
+          videoUrl={videoUrl}
+          onToggleVideoRecord={handleToggleVideoRecord}
         />
       </main>
 
