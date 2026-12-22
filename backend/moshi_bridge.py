@@ -103,7 +103,7 @@ async def _moshi_session(websocket: WebSocket, url: str):
     mic_buf = bytearray()
     ai_buf = bytearray()
     state = {"speaking": False, "listening": False, "muted": False, "last_audio_at": 0.0, "last_text_at": 0.0,
-             "recording": False, "rec_id": None}
+             "last_uplink_at": 0.0, "recording": False, "rec_id": None}
 
     async def flush_text():
         text = "".join(text_parts).strip()
@@ -185,10 +185,15 @@ async def _moshi_session(websocket: WebSocket, url: str):
             now = time.monotonic()
             if text_parts and now - state["last_text_at"] >= 1.2:
                 await flush_text()
-            if state["speaking"] and now - state["last_audio_at"] >= 2.0:
+            if state["speaking"] and now - state["last_audio_at"] >= 4.0:
                 state["speaking"] = False
-                state["listening"] = False
-                await _send_state(websocket, "idle")
+                if now - state["last_uplink_at"] < 1.0:
+                    # Mic still streaming: in-conversation pause -> listening, not idle.
+                    state["listening"] = True
+                    await _send_state(websocket, "listening")
+                else:
+                    state["listening"] = False
+                    await _send_state(websocket, "idle")
 
     # ping_interval=None: JL's proxy does not answer WS pings, so the client's
     # default keepalive kills idle sessions after ~20s (reconnect loop).
@@ -216,6 +221,7 @@ async def _moshi_session(websocket: WebSocket, url: str):
                     pcm16 = decode_pcm_base64(data.get("chunk", ""))
                     if len(pcm16) == 0:
                         continue
+                    state["last_uplink_at"] = time.monotonic()
                     if calculate_rms_level(pcm16) > 0.008:
                         silence_chunks = 0
                         if not state["speaking"] and not state["listening"]:
