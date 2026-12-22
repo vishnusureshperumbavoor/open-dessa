@@ -146,10 +146,16 @@ async def _moshi_session(websocket: WebSocket, url: str):
                 state["speaking"] = False
                 await _send_state(websocket, "idle")
 
-    async with websockets.connect(url, max_size=2**22) as mws:
+    # ping_interval=None: JL's proxy does not answer WS pings, so the client's
+    # default keepalive kills idle sessions after ~20s (reconnect loop).
+    async with websockets.connect(url, max_size=2**22, ping_interval=None, ping_timeout=None) as mws:
+        await websocket.send_json({
+            "type": "colab_status",
+            "payload": engine_status(False, "pairing", "Connecting to JarvisLabs GPU…", "Moshi on GPU", False),
+        })
         # Moshi sends a b"\x00" handshake only after acquiring its single-session
         # lock; sending audio before it can be buffered/dropped behind the lock.
-        handshake = await asyncio.wait_for(mws.recv(), timeout=60)
+        handshake = await asyncio.wait_for(mws.recv(), timeout=20)
         print(f"open-dessa moshi handshake: {handshake!r}", flush=True)
         await websocket.send_json({
             "type": "colab_status",
