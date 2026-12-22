@@ -46,7 +46,7 @@ transcript + agent_state ◀───────   ◂ text tokens → transcri
 ## Real Moshi on JarvisLabs GPU
 
 ```bash
-# 1. create a GPU container (24GB+ VRAM required for Moshi 7B bf16; L4/A100 class)
+# 1. create a GPU container (A100/L4 class, ~40GB+ VRAM is plenty for 7B bf16)
 jl create --gpu A100 --region IN2 --name open-dessa --yes --json
 
 # 2. run the Moshi server on it (installs moshi, downloads weights on first load)
@@ -57,22 +57,6 @@ jl run gpu/run_moshi.sh --on <machine_id> --json --yes
 export OPEN_DESSA_MOSHI_URL="wss://<endpoint-host>/api/chat"
 ./backend_start
 ```
-
-## Real Moshi on Runpod
-
-```bash
-export RUNPOD_API_KEY=...   # console -> Settings -> API Keys; never commit it
-python3 gpu/runpod_deploy.py           # creates an L40S pod (24GB+), waits for Moshi
-export OPEN_DESSA_MOSHI_URL="wss://<pod-id>-6006.proxy.runpod.net/api/chat"
-./backend_start
-python3 gpu/runpod_deploy.py --stop <pod_id>       # stop (disk kept)
-python3 gpu/runpod_deploy.py --terminate <pod_id>  # terminate (disk gone)
-```
-
-Manual console alternative: create a Pod from the `runpod/pytorch` template
-with port `6006/http` exposed and this Docker command:
-`bash -c "$(curl -fsSL https://raw.githubusercontent.com/vishnusureshperumbavoor/open-dessa/main/gpu/runpod_start.sh)"`
-— the venv/weights persist under `/workspace` across stop/start of the same pod.
 
 Any machine with a CUDA GPU works the same way:
 `pip install moshi && moshi-server-py --host 0.0.0.0 --port 6006 --static none`.
