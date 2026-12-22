@@ -155,7 +155,7 @@ async def _moshi_session(websocket: WebSocket, url: str):
         })
         # Moshi sends a b"\x00" handshake only after acquiring its single-session
         # lock; sending audio before it can be buffered/dropped behind the lock.
-        handshake = await asyncio.wait_for(mws.recv(), timeout=20)
+        handshake = await asyncio.wait_for(mws.recv(), timeout=45)
         print(f"open-dessa moshi handshake: {handshake!r}", flush=True)
         await websocket.send_json({
             "type": "colab_status",
@@ -260,6 +260,9 @@ async def _mock_session(websocket: WebSocket):
         raise
 
 
+_moshi_session_lock = asyncio.Lock()
+
+
 async def handle_duplex_session(websocket: WebSocket, mode: str):
     """Entry point used by main.py for moshi/mock modes."""
     try:
@@ -267,7 +270,19 @@ async def handle_duplex_session(websocket: WebSocket, mode: str):
             url = moshi_url()
             if not url:
                 raise RuntimeError("OPEN_DESSA_MOSHI_URL is not set")
-            await _moshi_session(websocket, url)
+            if _moshi_session_lock.locked():
+                await websocket.send_json({
+                    "type": "colab_status",
+                    "payload": engine_status(
+                        False, "error",
+                        "Another open-dessa session is already active — close other tabs",
+                        "Moshi on GPU", False,
+                    ),
+                })
+                await _send_state(websocket, "idle")
+                return
+            async with _moshi_session_lock:
+                await _moshi_session(websocket, url)
         else:
             await _mock_session(websocket)
     except WebSocketDisconnect:
