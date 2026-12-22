@@ -10,6 +10,12 @@ It is not affiliated with Block, and it is not Dessa's architecture: Moshi
 uses an inner-monologue text stream alongside audio tokens, where Dessa is
 speech-only.
 
+## Demo
+
+<video controls src="docs/assets/open-dessa-demo.mp4" width="100%"></video>
+
+*Live full-duplex conversation with Moshi (mixed mic + AI audio, captions appear as spoken).*
+
 ## How it works
 
 ```
