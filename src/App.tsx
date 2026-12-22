@@ -138,9 +138,9 @@ export const App: React.FC = () => {
           </div>
           <div>
             <h1 className="text-base font-extrabold tracking-tight text-white flex items-center gap-2">
-              <span>Vibe Voice Agent</span>
+              <span>open-dessa</span>
               <span className="text-[10px] font-mono uppercase bg-vibe-green/15 text-vibe-green px-2 py-0.5 rounded-full border border-vibe-green/30">
-                GLM-4-Voice
+                Moshi
               </span>
             </h1>
             <p className="text-[11px] text-slate-400 font-mono">

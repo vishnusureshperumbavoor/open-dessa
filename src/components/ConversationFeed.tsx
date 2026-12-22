@@ -19,7 +19,7 @@ export const ConversationFeed: React.FC<ConversationFeedProps> = ({ messages }) 
         <Volume2 className="w-8 h-8 text-slate-600 mb-1" />
         <p className="font-medium text-slate-400">Speak into your microphone to start talking</p>
         <p className="text-xs text-slate-500">
-          Powered by GLM-4-Voice on Google Colab A100/L4 via vspagent MCP
+          Powered by open-dessa (Moshi full-duplex engine)
         </p>
       </div>
     );
@@ -53,7 +53,7 @@ export const ConversationFeed: React.FC<ConversationFeedProps> = ({ messages }) 
             >
               <div className="flex items-center justify-between gap-4 mb-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  {isUser ? 'You' : 'GLM-4-Voice'}
+                  {isUser ? 'You' : 'open-dessa'}
                 </span>
                 <span className="text-[10px] text-slate-500 font-mono">{msg.timestamp}</span>
               </div>

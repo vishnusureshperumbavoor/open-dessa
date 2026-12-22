@@ -40,7 +40,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({
 
         <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-1">
           <Sparkles className="w-5 h-5 text-vibe-green" />
-          <span>GLM-4-Voice Settings</span>
+          <span>Voice Settings</span>
         </h3>
         <p className="text-xs text-slate-400 mb-6">
           Tune vocal nuance, speaking style, and emotion prompting

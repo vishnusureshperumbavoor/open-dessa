@@ -15,9 +15,10 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from colab_bridge import bridge
+from moshi_bridge import get_mode, handle_duplex_session, moshi_url
 from audio_utils import decode_pcm_base64, calculate_rms_level, generate_chime_pcm_chunks
 
-app = FastAPI(title="Vibe Voice Agent — GLM-4-Voice Engine")
+app = FastAPI(title="open-dessa — Moshi full-duplex backend")
 
 app.add_middleware(
     CORSMiddleware,
@@ -87,11 +88,25 @@ async def update_settings(settings: VoiceSettingsModel):
     return {"status": "updated", "settings": current_settings}
 
 
+@app.get("/api/engine/status")
+async def get_engine_status():
+    return {"mode": get_mode(), "moshi_configured": bool(moshi_url())}
+
+
 @app.websocket("/ws/voice")
 async def websocket_voice_endpoint(websocket: WebSocket):
     await websocket.accept()
     active_connections.append(websocket)
     print("✓ Client connected to /ws/voice")
+
+    mode = get_mode()
+    if mode in ("moshi", "mock"):
+        try:
+            await handle_duplex_session(websocket, mode)
+        finally:
+            if websocket in active_connections:
+                active_connections.remove(websocket)
+        return
 
     # Send initial status
     await websocket.send_json({"type": "colab_status", "payload": bridge.get_status()})

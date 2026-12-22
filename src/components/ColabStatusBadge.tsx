@@ -38,7 +38,7 @@ export const ColabStatusBadge: React.FC<ColabStatusBadgeProps> = ({
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
             <Cpu className={`w-3.5 h-3.5 ${isCpu ? 'text-amber-400' : 'text-vibe-cyan'}`} />
-            <span>Colab MCP: {status.gpu || 'Ready to Pair'}</span>
+            <span>Engine: {status.gpu || 'Ready to Pair'}</span>
           </div>
           <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono max-w-[320px] truncate">
             <span>

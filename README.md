@@ -1,75 +1,86 @@
-# Vibe Voice Agent (vibe-voice-agent)
+# open-dessa
 
-Full-Duplex Speech-to-Speech Conversational Voice UI & Agent Pipeline powered by **GLM-4-Voice**, running on **Google Colab A100/L4 GPUs** via the **vspagent Colab MCP bridge**.
+Open-source full-duplex speech-to-speech voice agent, built on Kyutai's
+[Moshi](https://github.com/kyutai-labs/moshi) model. Inspired by Block's
+Dessa (Oct 2026) — a full-duplex model trained only on human conversation,
+whose weights and architecture have **not** been released. open-dessa
+recreates the same interaction paradigm — listen and speak simultaneously,
+natural interruption, ~80ms audio frames — with fully open models instead.
+It is not affiliated with Block, and it is not Dessa's architecture: Moshi
+uses an inner-monologue text stream alongside audio tokens, where Dessa is
+speech-only.
 
----
-
-## 🌟 Highlights
-
-- **Native Speech-to-Speech**: Built for end-to-end discrete audio token processing (audio in, audio out), capturing human vocal nuances, emotion, and pacing.
-- **Dynamic 3D Voice Orb**: Real-time canvas audio visualizer with multi-harmonic waves reacting to speech volume and agent states (`listening`, `thinking`, `speaking`).
-- **Google Colab A100/L4 GPU Bridge**: Connects seamlessly via `vspagent` Colab MCP client to orchestrate remote cloud GPUs with zero local hardware load.
-- **Instant Interruption (Barge-in)**: Built-in voice activity detection and interruption controls to stop the agent instantly when you speak.
-- **Vocal Emotion Prompting**: Tune vocal emotion on the fly (cheerful, calm, excited, whisper, empathic) alongside speed and pitch.
-
----
-
-## 🏗️ Architecture
+## How it works
 
 ```
-┌────────────────────────────────────────────────────────┐
-│                   React Frontend                       │
-│    • Real-time Microphone Capture (PCM Int16)          │
-│    • Organic Voice Orb & Dual Frequency Visualizer     │
-│    • Low-Latency Audio Queue Player (24kHz Mono)       │
-│    • Colab Status HUD (A100/L4 GPU, VRAM, Latency)     │
-└──────────────────────────┬─────────────────────────────┘
-                           │ (Full-Duplex WebSocket)
-                           ▼
-┌────────────────────────────────────────────────────────┐
-│                  FastAPI Backend                       │
-│    • Bidirectional WebSocket `/ws/voice`               │
-│    • Audio Chunk Streaming & VAD Energy Tracking       │
-│    • Colab Bridge via vspagent MCP Client              │
-└──────────────────────────┬─────────────────────────────┘
-                           │ (Remote MCP Tunnel)
-                           ▼
-┌────────────────────────────────────────────────────────┐
-│            Google Colab Pro (A100 / L4 GPU)            │
-│    • glm-4-voice-tokenizer (Audio In ➔ Tokens)         │
-│    • glm-4-voice-9b (Speech-to-Speech Core LLM)        │
-│    • glm-4-voice-decoder (Tokens ➔ 24kHz Audio Out)    │
-└────────────────────────────────────────────────────────┘
+Browser (React)                      Local backend (FastAPI)              GPU server (Moshi)
+PCM16 16kHz chunks ── JSON WS ──▶   moshi_bridge.py                      moshi-server-py
+                                   ▸ 16k→24k resample                  ▸ Mimi codec (encode)
+                                   ▸ PCM → Opus (sphn)  ── binary WS ─▶▸ 7B LM step per frame
+PCM16 24kHz chunks ◀─ JSON WS ──   ◂ Opus → PCM (sphn)  ◂── binary WS ─▸ Mimi decode → Opus
+transcript + agent_state ◀───────   ◂ text tokens → transcript msgs
 ```
 
----
+- True full-duplex session: mic audio streams in while model audio streams
+  out; uplink and downlink run as concurrent tasks, so barge-in works by
+  Moshi hearing you talk over it (the frontend also flushes local playback
+  on interrupt).
+- The stock Moshi server serializes sessions with a lock — one conversation
+  at a time. Fine for demos; production needs a session-per-request server.
 
-## 🚀 Quick Start
+## Engine modes
 
-### 1. Start Both Frontend & Backend (One Command)
+| Mode | Set via | Behaviour |
+|---|---|---|
+| `moshi` | `OPEN_DESSA_MOSHI_URL=wss://<gpu-host>/api/chat` | Real Moshi inference on a GPU server |
+| `mock` (default when no URL) | `OPEN_DESSA_MODE=mock` | Local demo responder, no GPU, no model |
+| `colab` | `OPEN_DESSA_MODE=colab` | Legacy turn-based GLM-4-Voice demo via Colab MCP bridge |
+
+## Quick start (mock, no GPU)
+
 ```bash
-./all_start
+./all_start            # backend :8000 + frontend :5173
+# open http://localhost:5173 and allow microphone access
 ```
 
-### Or Start Individually:
-* **Backend (FastAPI)**:
-  ```bash
-  ./backend_start
-  ```
-  Runs at: `http://localhost:8000`
+## Real Moshi on JarvisLabs GPU
 
-* **Frontend (React + Vite)**:
-  ```bash
-  ./frontend_start
-  ```
-  Runs at: `http://localhost:5173`
+```bash
+# 1. create a GPU container (A100/L4 class, ~40GB+ VRAM is plenty for 7B bf16)
+jl create --gpu A100 --region IN2 --name open-dessa --yes --json
 
----
+# 2. run the Moshi server on it (installs moshi, downloads weights on first load)
+jl run gpu/run_moshi.sh --on <machine_id> --json --yes
 
-## 🎙️ Usage
+# 3. get the HTTPS endpoint for port 6006 from `jl get <id> --json` (endpoints[0]),
+#    then point the local backend at it:
+export OPEN_DESSA_MOSHI_URL="wss://<endpoint-host>/api/chat"
+./backend_start
+```
 
-1. Open `http://localhost:5173` in your browser.
-2. Allow microphone access when prompted (ensure *Digital Microphone* is active).
-3. Tap the **Voice Orb** or click the **Microphone Button** to begin speaking.
-4. Speak normally: your audio streams to the backend, and GLM-4-Voice streams spoken responses directly back to your speakers!
-5. Click **Settings** to adjust vocal emotion styles (*cheerful, calm, excited, whisper, empathic*), speaking speed, and pitch.
+Any machine with a CUDA GPU works the same way:
+`pip install moshi && moshi-server-py --host 0.0.0.0 --port 6006 --static none`.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `OPEN_DESSA_MODE` | `moshi` \| `mock` \| `colab` (default: moshi if URL set, else mock) |
+| `OPEN_DESSA_MOSHI_URL` | Full Moshi WS URL, or just the host (bridge appends `/api/chat`) |
+
+`GET /api/engine/status` reports the active mode (never the URL itself).
+
+## Limitations (honest list)
+
+- Moshi is English-centric and text+speech; it is not Dessa's speech-only model.
+- One conversation at a time (stock Moshi server lock).
+- Frontend captures with ScriptProcessorNode (deprecated) at 16kHz, resampled
+  to 24kHz in the bridge — fine for demos, AudioWorklet is the upgrade path.
+- Mock mode proves the audio pipeline only; it generates chime tones, not speech.
+
+## Credits / licenses
+
+- Moshi code: MIT; Moshi weights: CC BY 4.0 — Kyutai Labs. This repo relies on
+  `pip install moshi` at deploy time and downloads weights from
+  `kyutai/moshiko-pytorch-bf16` on first run.
+- Dessa is a trademark/product of Block, Inc.; referenced for comparison only.
