@@ -15,15 +15,12 @@ export const App: React.FC = () => {
   const [micLevel, setMicLevel] = useState(0);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'orb' | 'feed'>('orb');
-  const [isConnectingColab, setIsConnectingColab] = useState(false);
-  const [isProbingGpu, setIsProbingGpu] = useState(false);
-  const [isDisconnectingColab, setIsDisconnectingColab] = useState(false);
 
   const [settings, setSettings] = useState<VoiceSettings>({
     emotion: 'natural',
     speed: 1.0,
     pitch: 0,
-    voiceId: 'glm-4-voice',
+    voiceId: 'moshi',
     sampleRate: 24000,
   });
 
@@ -41,7 +38,6 @@ export const App: React.FC = () => {
     agentState,
     setAgentState,
     colabStatus,
-    setColabStatus,
     messages,
     sendAudioChunk,
     sendTextPrompt,
@@ -73,48 +69,6 @@ export const App: React.FC = () => {
   const handleInterrupt = () => {
     stopAll();
     sendInterrupt();
-  };
-
-  const handleConnectColab = async () => {
-    setIsConnectingColab(true);
-    try {
-      const res = await fetch('/api/colab/connect', { method: 'POST' });
-      const data = await res.json();
-      console.log('Connect Colab response:', data);
-      if (data) setColabStatus(data);
-    } catch (err) {
-      console.error('Failed to connect to Colab:', err);
-    } finally {
-      setIsConnectingColab(false);
-    }
-  };
-
-  const handleProbeGpu = async () => {
-    setIsProbingGpu(true);
-    try {
-      const res = await fetch('/api/colab/probe-gpu', { method: 'POST' });
-      const data = await res.json();
-      console.log('Probe GPU response:', data);
-      if (data) setColabStatus(data);
-    } catch (err) {
-      console.error('Failed to probe Colab GPU:', err);
-    } finally {
-      setIsProbingGpu(false);
-    }
-  };
-
-  const handleDisconnectColab = async () => {
-    setIsDisconnectingColab(true);
-    try {
-      const res = await fetch('/api/colab/disconnect', { method: 'POST' });
-      const data = await res.json();
-      console.log('Disconnect Colab response:', data);
-      if (data) setColabStatus(data);
-    } catch (err) {
-      console.error('Failed to disconnect Colab:', err);
-    } finally {
-      setIsDisconnectingColab(false);
-    }
   };
 
   const handleSaveSettings = (newSettings: VoiceSettings) => {
@@ -149,16 +103,8 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* Colab MCP Connection Badge */}
-        <ColabStatusBadge
-          status={colabStatus}
-          onConnectClick={handleConnectColab}
-          onProbeClick={handleProbeGpu}
-          onDisconnectClick={handleDisconnectColab}
-          isConnecting={isConnectingColab}
-          isProbing={isProbingGpu}
-          isDisconnecting={isDisconnectingColab}
-        />
+        {/* Engine (JarvisLabs GPU) status badge */}
+        <ColabStatusBadge status={colabStatus} />
       </header>
 
       {/* Main View Area: Tab toggle on Mobile/Desktop */}

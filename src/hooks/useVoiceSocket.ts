@@ -11,7 +11,7 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
   const [colabStatus, setColabStatus] = useState<ColabStatus>({
     connected: false,
     status: 'not_connected',
-    message: 'Colab not connected yet',
+    message: 'Connecting to JarvisLabs GPU…',
     modelReady: false,
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -137,11 +137,6 @@ export function useVoiceSocket({ onAudioChunkReceived, onInterrupted }: VoiceSoc
 
   useEffect(() => {
     connect();
-    // Fetch initial Colab status on mount
-    fetch('/api/colab/status')
-      .then((res) => res.json())
-      .then((data) => setColabStatus(data))
-      .catch((err) => console.warn('Could not fetch initial Colab status:', err));
 
     return () => {
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
