@@ -12,7 +12,7 @@ speech-only.
 
 ## Demo
 
-<video controls src="docs/assets/open-dessa-demo.mp4" width="100%"></video>
+![Open-dessa live demo](https://github.com/vishnusureshperumbavoor/open-dessa/releases/download/demo-v1/open-dessa-demo.mp4)
 
 *Live full-duplex conversation with Moshi (mixed mic + AI audio, captions appear as spoken).*
 
