@@ -12,7 +12,7 @@ speech-only.
 
 ## Demo
 
-![Open-dessa live demo](https://github.com/user-attachments/assets/6b724df3-c53d-4728-b4b6-03f7a73bbeb4)
+![▶ Open-dessa live demo — click to play](https://github.com/user-attachments/assets/6b724df3-c53d-4728-b4b6-03f7a73bbeb4)
 
 *Live full-duplex conversation with Moshi (mixed mic + AI audio, captions appear as spoken).*
 
